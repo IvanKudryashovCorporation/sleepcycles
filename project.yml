@@ -37,8 +37,11 @@ targets:
       path: SleepCyclesiOS/SleepCycles.entitlements
       properties:
         com.apple.developer.healthkit: true
-        # Резервный будильник-уведомление пробивается через фокус «Сон»
-        com.apple.developer.usernotifications.time-sensitive: true
+        # Time Sensitive Notifications требует платный Apple Developer Program —
+        # бесплатный Personal Team эту возможность не поддерживает (см. NotificationManager.swift:
+        # уведомление всё равно работает, просто без приоритетной пробивки через фокус «Сон»).
+        # Раскомментировать после покупки Developer Program:
+        # com.apple.developer.usernotifications.time-sensitive: true
         # CloudKit добавим после покупки Apple Developer Program:
         # com.apple.developer.icloud-services: [CloudKit]
         # com.apple.developer.icloud-container-identifiers: [iCloud.com.example.sleepcycles]
