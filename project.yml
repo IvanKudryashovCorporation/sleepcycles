@@ -1,0 +1,99 @@
+# Описание Xcode-проекта для XcodeGen (https://github.com/yonaskolb/XcodeGen)
+# На Mac: `brew install xcodegen && xcodegen generate` -> получится SleepCycles.xcodeproj
+name: SleepCycles
+
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    CODE_SIGN_STYLE: Automatic
+    # DEVELOPMENT_TEAM задаётся в Xcode: Signing & Capabilities -> Team
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    GENERATE_INFOPLIST_FILE: false
+
+packages:
+  SleepCore:
+    path: SleepCore
+
+targets:
+  # ─────────────────────────── iOS-приложение ───────────────────────────
+  SleepCycles:
+    type: application
+    platform: iOS
+    sources:
+      - path: SleepCyclesiOS
+      - path: Shared
+    dependencies:
+      - package: SleepCore
+      - target: SleepCyclesWatch
+    entitlements:
+      path: SleepCyclesiOS/SleepCycles.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        # Резервный будильник-уведомление пробивается через фокус «Сон»
+        com.apple.developer.usernotifications.time-sensitive: true
+        # CloudKit добавим после покупки Apple Developer Program:
+        # com.apple.developer.icloud-services: [CloudKit]
+        # com.apple.developer.icloud-container-identifiers: [iCloud.com.example.sleepcycles]
+    info:
+      path: SleepCyclesiOS/Info.plist
+      properties:
+        CFBundleDisplayName: SleepCycles
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: >-
+          Приложение читает пульс и данные сна, чтобы определять момент засыпания
+          и строить статистику вашего сна.
+        NSHealthUpdateUsageDescription: >-
+          Приложение сохраняет результаты ночи в Здоровье, чтобы они были доступны
+          в других приложениях.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.sleepcycles
+        TARGETED_DEVICE_FAMILY: "1"
+
+  # ────────────────────────── watchOS-приложение ─────────────────────────
+  SleepCyclesWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: SleepCyclesWatch
+      - path: Shared
+    dependencies:
+      - package: SleepCore
+    entitlements:
+      path: SleepCyclesWatch/SleepCyclesWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    info:
+      path: SleepCyclesWatch/Info.plist
+      properties:
+        CFBundleDisplayName: SleepCycles
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.example.sleepcycles
+        # workout-processing — фоновая работа всю ночь во время workout-сессии
+        WKBackgroundModes: [workout-processing]
+        # smart-alarm — страховочная сессия будильника (30 мин фонового окна)
+        WKSupportedExtendedRuntimeSessionTypes: [smart-alarm]
+        NSHealthShareUsageDescription: >-
+          Часы читают пульс во время сна, чтобы определить момент засыпания
+          и разбудить вас в конце цикла сна.
+        NSHealthUpdateUsageDescription: >-
+          Часы записывают тренировку-сон для фонового отслеживания.
+        NSMotionUsageDescription: >-
+          Датчик движения помогает определить, когда вы уснули.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.sleepcycles.watchkitapp
