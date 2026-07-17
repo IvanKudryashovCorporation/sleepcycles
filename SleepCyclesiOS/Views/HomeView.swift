@@ -2,9 +2,10 @@ import SwiftUI
 import SwiftData
 import SleepCore
 
-/// Главный экран: цель на сегодня, опрос за прошедшую ночь, рекомендации.
+/// Главный экран: кольцо ночи, окно будильника, опрос за прошедшую ночь, рекомендации.
 struct HomeView: View {
     @EnvironmentObject private var preferencesStore: PreferencesStore
+    @EnvironmentObject private var connectivity: PhoneConnectivityManager
     @Query(sort: \SleepSessionRecord.wakeTime, order: .reverse)
     private var sessions: [SleepSessionRecord]
 
@@ -14,51 +15,49 @@ struct HomeView: View {
     private let engine = RuleBasedRecommendationEngine()
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                alarmCard
-                if let pending = sessions.first, pending.needsSurvey {
-                    surveyBanner(for: pending)
+        ZStack {
+            LinearGradient.nightSky.ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 16) {
+                    ringSection
+
+                    if let pending = sessions.first, pending.needsSurvey {
+                        surveyBanner(for: pending)
+                    }
+                    recommendationCards
+                    watchCard
                 }
-                recommendationCards
-                howToCard
+                .padding()
             }
-            .padding()
         }
         .navigationTitle("SleepCycles")
+        .toolbarBackground(.hidden, for: .navigationBar)
         .sheet(isPresented: $showingAlarmSetup) { AlarmSetupView() }
         .sheet(item: $surveySession) { session in MorningSurveyView(session: session) }
     }
 
-    // MARK: - Карточка будильника
+    // MARK: - Кольцо и кнопка будильника
 
-    private var alarmCard: some View {
+    private var ringSection: some View {
         let preferences = preferencesStore.preferences
-        return VStack(spacing: 8) {
-            Text(preferences.useCycleCountMode ? "Проспать" : "Проснуться около")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        return VStack(spacing: 14) {
+            SleepRingView(preferences: preferences)
+                .padding(.top, 12)
 
-            if preferences.useCycleCountMode {
-                Text("\(preferences.cycleCount) циклов")
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                Text("≈ \(SleepFormat.hoursMinutes(Double(preferences.cycleCount) * preferences.cycleLength))")
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(String(format: "%02d:%02d", preferences.targetHour, preferences.targetMinute))
-                    .font(.system(size: 56, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                Text("будильник в конце ближайшего цикла сна")
+            if !preferences.useCycleCountMode {
+                let target = preferences.nextTargetWake(after: .now)
+                let windowStart = target.addingTimeInterval(-TimeInterval(preferences.earlyWindowMinutes * 60))
+                let windowEnd = target.addingTimeInterval(TimeInterval(preferences.lateWindowMinutes * 60))
+                Text("Прозвонит между \(SleepFormat.timeText(windowStart)) и \(SleepFormat.timeText(windowEnd)) — в конце цикла сна")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
 
-            Button("Изменить") { showingAlarmSetup = true }
-                .buttonStyle(.bordered)
+            Button("Изменить будильник") { showingAlarmSetup = true }
+                .buttonStyle(PrimaryButtonStyle())
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
     }
 
     // MARK: - Опрос за прошедшую ночь
@@ -67,24 +66,24 @@ struct HomeView: View {
         Button {
             surveySession = session
         } label: {
-            HStack {
-                Image(systemName: "sun.max.fill")
-                    .font(.title2)
-                VStack(alignment: .leading) {
+            HStack(spacing: 12) {
+                CircledIcon(systemName: "sun.max.fill", color: .moonYellow)
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Как вам спалось?")
                         .font(.headline)
-                    Text("Пара вопросов о прошедшей ночи — это займёт 10 секунд")
+                    Text("Пара вопросов о прошедшей ночи — 10 секунд")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
+                    .font(.footnote.bold())
                     .foregroundStyle(.tertiary)
             }
-            .padding()
-            .background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
+            .nightCard()
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Ответить на утренний опрос о прошедшей ночи")
     }
 
     // MARK: - Рекомендации
@@ -98,16 +97,20 @@ struct HomeView: View {
             calendar: .current
         )
         ForEach(recommendations) { recommendation in
-            VStack(alignment: .leading, spacing: 6) {
-                Label(recommendation.title, systemImage: icon(for: recommendation.kind))
-                    .font(.headline)
-                Text(recommendation.message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 12) {
+                CircledIcon(
+                    systemName: icon(for: recommendation.kind),
+                    color: color(for: recommendation.kind)
+                )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(recommendation.title)
+                        .font(.headline)
+                    Text(recommendation.message)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .nightCard()
         }
     }
 
@@ -120,18 +123,43 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Подсказка
-
-    private var howToCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Как начать ночь", systemImage: "applewatch.radiowaves.left.and.right")
-                .font(.headline)
-            Text("Наденьте часы и нажмите «Сплю» в приложении SleepCycles на Apple Watch, когда ляжете. Часы сами поймут, когда вы уснули, и разбудят в конце цикла.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+    private func color(for kind: Recommendation.Kind) -> Color {
+        switch kind {
+        case .sleepDebt: .moonYellow
+        case .consistency: .accentViolet
+        case .qualityCycles: .qualityTeal
+        case .keepTracking: .white
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    // MARK: - Часы
+
+    @ViewBuilder
+    private var watchCard: some View {
+        if connectivity.isWatchAvailable {
+            HStack(alignment: .top, spacing: 12) {
+                CircledIcon(systemName: "applewatch.radiowaves.left.and.right", color: .successGreen)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Как начать ночь")
+                        .font(.headline)
+                    Text("Наденьте часы и нажмите «Сплю» в приложении SleepCycles на Apple Watch. Часы сами поймут, когда вы уснули, и разбудят в конце цикла.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .nightCard()
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                CircledIcon(systemName: "applewatch.slash", color: .moonYellow)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Нужны Apple Watch")
+                        .font(.headline)
+                    Text("Трекинг сна и умный будильник работают на часах: сопрягите Apple Watch с этим iPhone и установите на них SleepCycles через приложение Watch.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .nightCard()
+        }
     }
 }

@@ -12,6 +12,10 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
     private let container: ModelContainer
     private let healthKit: HealthKitManager
 
+    /// Часы спарены и приложение на них установлено. Стартуем с true,
+    /// чтобы карточка-подсказка не мигала до завершения активации WCSession.
+    @Published var isWatchAvailable = true
+
     init(container: ModelContainer, healthKit: HealthKitManager) {
         self.container = container
         self.healthKit = healthKit
@@ -78,7 +82,20 @@ final class PhoneConnectivityManager: NSObject, ObservableObject, WCSessionDeleg
         _ session: WCSession,
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: Error?
-    ) {}
+    ) {
+        updateWatchAvailability(session)
+    }
+
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        updateWatchAvailability(session)
+    }
+
+    private func updateWatchAvailability(_ session: WCSession) {
+        let available = session.isPaired && session.isWatchAppInstalled
+        DispatchQueue.main.async {
+            self.isWatchAvailable = available
+        }
+    }
 
     func sessionDidBecomeInactive(_ session: WCSession) {}
 

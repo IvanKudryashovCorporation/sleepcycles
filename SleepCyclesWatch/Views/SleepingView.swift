@@ -1,15 +1,18 @@
 import SwiftUI
 import SleepCore
 
-/// Ночной экран: тусклый, минимум информации, кнопки «Встаю»/«Отмена».
+/// Ночной экран: тусклый, пульсирующая луна, минимум света в глаза.
 struct SleepingView: View {
     @EnvironmentObject private var sessionManager: SleepSessionManager
+    @State private var pulsing = false
 
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "moon.zzz.fill")
-                .font(.title2)
-                .foregroundStyle(.indigo)
+                .font(.system(size: 30))
+                .foregroundStyle(Color.accentViolet)
+                .opacity(pulsing ? 1.0 : 0.45)
+                .shadow(color: .accentViolet.opacity(pulsing ? 0.6 : 0.15), radius: 12)
 
             if let onset = sessionManager.sleepOnset {
                 Text("Уснули в \(SleepFormat.timeText(onset))")
@@ -23,7 +26,7 @@ struct SleepingView: View {
 
             if let decision = sessionManager.alarmDecision {
                 Text("Будильник ~\(SleepFormat.timeText(decision.fireDate))")
-                    .font(.headline)
+                    .font(.system(.headline, design: .rounded))
                     .monospacedDigit()
             }
 
@@ -31,9 +34,15 @@ struct SleepingView: View {
                 Button("Отмена") { sessionManager.cancelNight() }
                     .tint(.red)
                 Button("Встаю") { sessionManager.wakeUp() }
+                    .tint(.accentViolet)
             }
             .font(.footnote)
             .buttonStyle(.bordered)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) {
+                pulsing = true
+            }
         }
     }
 }

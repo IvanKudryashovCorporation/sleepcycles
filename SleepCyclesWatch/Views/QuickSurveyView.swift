@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 /// Быстрая оценка сна одним тапом. Полный опрос — на телефоне.
 struct QuickSurveyView: View {
@@ -9,17 +10,19 @@ struct QuickSurveyView: View {
     var body: some View {
         VStack(spacing: 12) {
             Text("Как спалось?")
-                .font(.headline)
+                .font(.system(.headline, design: .rounded))
 
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 ForEach(1...5, id: \.self) { value in
                     Button {
+                        WKInterfaceDevice.current().play(.click)
                         sessionManager.submitSurvey(rating: value)
                     } label: {
                         Text(Self.ratingEmoji[value - 1])
-                            .font(.title3)
+                            .font(.system(size: 24))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Оценка \(value) из 5")
                 }
             }
 

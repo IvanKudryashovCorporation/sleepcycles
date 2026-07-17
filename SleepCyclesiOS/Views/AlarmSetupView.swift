@@ -1,7 +1,7 @@
 import SwiftUI
 import SleepCore
 
-/// Настройка будильника: режим, целевое время / число циклов, тонкие параметры.
+/// Настройка будильника: режим, целевое время / число циклов, напоминание, тонкие параметры.
 struct AlarmSetupView: View {
     @EnvironmentObject private var preferencesStore: PreferencesStore
     @Environment(\.dismiss) private var dismiss
@@ -15,6 +15,7 @@ struct AlarmSetupView: View {
                         Text("По циклам").tag(true)
                     }
                     .pickerStyle(.segmented)
+                    .listRowBackground(Color.cardFill)
 
                     if preferencesStore.preferences.useCycleCountMode {
                         Stepper(value: cycleCountBinding, in: UserPreferences.cycleCountRange) {
@@ -25,6 +26,7 @@ struct AlarmSetupView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .listRowBackground(Color.cardFill)
                         LabeledContent(
                             "Длительность сна",
                             value: "≈ " + SleepFormat.hoursMinutes(
@@ -32,17 +34,28 @@ struct AlarmSetupView: View {
                                     * preferencesStore.preferences.cycleLength
                             )
                         )
+                        .listRowBackground(Color.cardFill)
                     } else {
                         DatePicker(
                             "Проснуться около",
                             selection: targetTimeBinding,
                             displayedComponents: .hourAndMinute
                         )
+                        .listRowBackground(Color.cardFill)
                     }
                 } footer: {
                     Text(preferencesStore.preferences.useCycleCountMode
                         ? "Будильник прозвонит ровно через выбранное число циклов после того, как вы уснёте."
                         : "Будильник прозвонит в конце цикла сна, ближайшего к выбранному времени — так просыпаться легче всего.")
+                }
+
+                if !preferencesStore.preferences.useCycleCountMode {
+                    Section {
+                        Toggle("Напоминать об отбое", isOn: reminderBinding)
+                            .listRowBackground(Color.cardFill)
+                    } footer: {
+                        Text("За 30 минут до рекомендованного времени отбоя придёт уведомление, чтобы вы успели лечь и выспать все циклы.")
+                    }
                 }
 
                 Section("Тонкая настройка") {
@@ -54,6 +67,7 @@ struct AlarmSetupView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .listRowBackground(Color.cardFill)
                     Stepper(value: earlyWindowBinding, in: 15...60, step: 5) {
                         HStack {
                             Text("Можно раньше цели на")
@@ -62,6 +76,7 @@ struct AlarmSetupView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .listRowBackground(Color.cardFill)
                     Stepper(value: lateWindowBinding, in: 0...30, step: 5) {
                         HStack {
                             Text("Можно позже цели на")
@@ -70,15 +85,22 @@ struct AlarmSetupView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .listRowBackground(Color.cardFill)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(LinearGradient.nightSky.ignoresSafeArea())
             .navigationTitle("Будильник")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Готово") { dismiss() }
                 }
             }
+            .sensoryFeedback(.selection, trigger: preferencesStore.preferences.useCycleCountMode)
+            .preferredColorScheme(.dark)
+            .tint(.accentViolet)
         }
     }
 
@@ -88,6 +110,13 @@ struct AlarmSetupView: View {
         Binding(
             get: { preferencesStore.preferences.useCycleCountMode },
             set: { preferencesStore.preferences.useCycleCountMode = $0 }
+        )
+    }
+
+    private var reminderBinding: Binding<Bool> {
+        Binding(
+            get: { preferencesStore.preferences.bedtimeReminderEnabled },
+            set: { preferencesStore.preferences.bedtimeReminderEnabled = $0 }
         )
     }
 

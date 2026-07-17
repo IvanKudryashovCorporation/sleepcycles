@@ -64,6 +64,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.sleepcycles
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   # ────────────────────────── watchOS-приложение ─────────────────────────
   SleepCyclesWatch:
@@ -100,3 +101,4 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.sleepcycles.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

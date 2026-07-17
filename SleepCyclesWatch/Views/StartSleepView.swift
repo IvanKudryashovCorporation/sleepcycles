@@ -1,11 +1,12 @@
 import SwiftUI
 import SleepCore
 
-/// Стартовый экран часов: цель на ночь и одна большая кнопка «Сплю».
+/// Стартовый экран часов: цель на ночь и большая «дышащая» кнопка «Сплю».
 struct StartSleepView: View {
     @EnvironmentObject private var preferencesStore: PreferencesStore
     @EnvironmentObject private var sessionManager: SleepSessionManager
     @State private var showingSettings = false
+    @State private var breathing = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -14,7 +15,7 @@ struct StartSleepView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("\(preferencesStore.preferences.cycleCount) циклов")
-                    .font(.title2.bold())
+                    .font(.system(.title3, design: .rounded).bold())
             } else {
                 Text("Подъём около")
                     .font(.footnote)
@@ -24,7 +25,7 @@ struct StartSleepView: View {
                     preferencesStore.preferences.targetHour,
                     preferencesStore.preferences.targetMinute
                 ))
-                .font(.system(size: 36, weight: .bold, design: .rounded))
+                .font(.system(size: 32, weight: .bold, design: .rounded))
                 .monospacedDigit()
             }
 
@@ -32,16 +33,30 @@ struct StartSleepView: View {
                 let preferences = preferencesStore.preferences
                 Task { await sessionManager.startNight(preferences: preferences) }
             } label: {
-                Label("Сплю", systemImage: "moon.zzz.fill")
-                    .font(.headline)
+                VStack(spacing: 2) {
+                    Image(systemName: "moon.zzz.fill")
+                        .font(.system(size: 26))
+                    Text("Сплю")
+                        .font(.headline)
+                }
+                .foregroundStyle(.white)
+                .frame(width: 96, height: 96)
+                .background(LinearGradient.violet, in: Circle())
+                .shadow(color: .accentViolet.opacity(0.5), radius: breathing ? 16 : 8)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.indigo)
+            .buttonStyle(.plain)
+            .scaleEffect(breathing ? 1.05 : 1)
+            .accessibilityLabel("Начать отслеживание сна")
 
             Button("Настроить") { showingSettings = true }
                 .font(.footnote)
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2).repeatForever(autoreverses: true)) {
+                breathing = true
+            }
         }
         .sheet(isPresented: $showingSettings) { WatchAlarmSettingsView() }
     }
@@ -59,6 +74,7 @@ struct WatchAlarmSettingsView: View {
                     get: { preferencesStore.preferences.useCycleCountMode },
                     set: { preferencesStore.preferences.useCycleCountMode = $0 }
                 ))
+                .tint(.accentViolet)
 
                 if preferencesStore.preferences.useCycleCountMode {
                     Stepper(value: Binding(
@@ -89,6 +105,7 @@ struct WatchAlarmSettingsView: View {
 
                 Button("Готово") { dismiss() }
                     .buttonStyle(.borderedProminent)
+                    .tint(.accentViolet)
             }
             .padding(.horizontal, 4)
         }
